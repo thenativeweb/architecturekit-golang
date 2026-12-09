@@ -96,12 +96,14 @@ type derivedSchema struct {
 //     function could be asked, and the interface is described as if it had
 //     none.
 //
-// EventSourcingDB currently reads every number in the data of an event as a
-// float64, which holds an integer exactly only if its magnitude is at most
+// EventSourcingDB up to version 1.2 reads every number in the data of an event
+// as a float64, which holds an integer exactly only if its magnitude is at most
 // 2^53-1. A larger integer is stored changed, without an error, and one close
 // to the largest int64 or uint64 may end up beyond the range of its type, so
-// that the event can not be read back any more. To keep a 64-bit integer
-// exact, give its field the string option of the json tag.
+// that the event can not be read back any more. EventSourcingDB 1.3 keeps
+// numbers exact, but events written before stay as they are. To keep a 64-bit
+// integer exact with an older database, give its field the string option of the
+// json tag.
 //
 // T's own Schema function, if it has one, is not called, so that it can start
 // from the derived schema. The returned schema belongs to the caller, and it
