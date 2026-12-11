@@ -337,19 +337,19 @@ func TestQueryWithoutABody(t *testing.T) {
 			assert.Equal(t, http.StatusRequestEntityTooLarge, response.Code)
 		})
 
+		// A browser sends QUERY from another origin only once CORS allows it,
+		// also without a body, so a query without input is answered for a
+		// browser frontend on another origin as well.
 		for _, origin := range crossOrigins {
-			t.Run(kind+" without input refuses "+origin.label, func(t *testing.T) {
-				var isBuilt, isWaitedFor atomic.Bool
-				mux := queried(t, recording(&isBuilt, toAllNotes), answerListNotes, options(&isWaitedFor)...)
+			t.Run(kind+" without input accepts "+origin.label, func(t *testing.T) {
+				var isBuilt atomic.Bool
+				mux := queried(t, recording(&isBuilt, toAllNotes), answerListNotes, options(&atomic.Bool{})...)
 
 				request := fromOrigin(asking("QUERY", "golo", "", http.NoBody), origin.secFetchSite, origin.origin)
-				request.Header.Set(httpapi.HeaderWaitFor, "4")
 				response := serve(t, mux, request)
 
-				assert.Equal(t, http.StatusForbidden, response.Code)
-				assert.JSONEq(t, messageOf(t, fromAnotherOrigin), response.Body.String())
-				assert.False(t, isBuilt.Load(), "the query must not be built for a request from another origin")
-				assert.False(t, isWaitedFor.Load(), "nothing must wait for a request from another origin")
+				assert.Equal(t, http.StatusOK, response.Code, response.Body.String())
+				assert.True(t, isBuilt.Load(), "the query must be built for a request from another origin")
 			})
 		}
 
@@ -373,8 +373,17 @@ func TestQueryWithoutABody(t *testing.T) {
 		})
 	}
 
-	t.Run("Ask without input refuses a query from another origin", func(t *testing.T) {
+	t.Run("Ask without input lets QUERY pass from another origin, which a browser sends only once CORS allows it", func(t *testing.T) {
 		request := fromOrigin(asking("QUERY", "golo", "", http.NoBody), "cross-site", "")
+
+		notes, err := httpapi.Ask(request, httpapi.NewAPI(deadStore(t), userFrom), toAllNotes, answerListNotes)
+
+		require.NoError(t, err)
+		assert.Len(t, notes, 3)
+	})
+
+	t.Run("Ask without input refuses a method from another origin that may change something", func(t *testing.T) {
+		request := fromOrigin(asking(http.MethodPost, "golo", "", http.NoBody), "cross-site", "")
 
 		_, err := httpapi.Ask(request, httpapi.NewAPI(deadStore(t), userFrom), toAllNotes, answerListNotes)
 
