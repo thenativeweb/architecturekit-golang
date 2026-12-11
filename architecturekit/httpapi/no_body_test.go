@@ -348,8 +348,8 @@ func TestNoBodyFromAnotherOrigin(t *testing.T) {
 		}
 	})
 
-	t.Run("BodyOf lets GET, HEAD, and OPTIONS pass, which must not change anything", func(t *testing.T) {
-		for _, method := range []string{http.MethodGet, http.MethodHead, http.MethodOptions} {
+	t.Run("BodyOf lets GET, HEAD, OPTIONS, and QUERY pass, which must not change anything", func(t *testing.T) {
+		for _, method := range []string{http.MethodGet, http.MethodHead, http.MethodOptions, httpapi.MethodQuery} {
 			t.Run(method, func(t *testing.T) {
 				request := fromOrigin(httptest.NewRequest(method, "/notes/42", nil), "cross-site", "")
 
