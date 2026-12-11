@@ -361,15 +361,16 @@ type NoUser struct{}
 // it, an Origin whose host differs from Host, is ErrForbidden. A request from
 // the same origin passes, and so does one without these headers, such as one
 // of curl or of another server. So a browser frontend on another origin than
-// the API can not call such a route for now.
+// the API can not send a command without a body for now.
 //
-// The check lets a request with GET, HEAD, or OPTIONS pass from any origin,
-// since these methods must not change anything. That is why Route refuses a
-// pattern with one of them, or without a method, which accepts every method
-// (see Route). Wire a handler of your own that executes a command to a method
-// that may change something as well, such as POST. A handler of your own that
-// answers a query with GET, such as a download, passes from any origin, which
-// is fine, since it changes nothing.
+// The check lets a request with GET, HEAD, OPTIONS, or QUERY pass from any
+// origin, since these methods must not change anything, and a browser sends
+// QUERY from another origin only once CORS allows it. That is why Route
+// refuses a pattern with one of them, or without a method, which accepts
+// every method (see Route). Wire a handler of your own that executes a command
+// to a method that may change something as well, such as POST. A handler of
+// your own that answers a query with GET, such as a download, passes from any
+// origin, which is fine, since it changes nothing.
 type NoBody struct{}
 
 // NewPublicAPI creates an API for an application without authentication.
@@ -1157,14 +1158,21 @@ func requireJSON(r *http.Request) error {
 }
 
 // crossOrigin tells a request that a browser sends from another origin (see
-// NoBody). It has no trusted origins.
+// NoBody). It has no trusted origins, and is not asked for QUERY, which a
+// browser sends from another origin only once CORS allows it.
 var crossOrigin = http.NewCrossOriginProtection()
 
 // requireNoBody refuses a request that a browser sends from another origin,
 // before it looks at the body. Then it reads the body, and accepts it only if
 // it is empty, or {}.
+//
+// http.CrossOriginProtection refuses QUERY from another origin, since it is
+// none of the methods it deems safe. A browser asks before it sends QUERY from
+// there, also without a body, and a form can not send it, so the check would
+// add nothing for it but keep a browser frontend on another origin from asking
+// a query without input.
 func requireNoBody(r *http.Request) error {
-	if crossOrigin.Check(r) != nil {
+	if r.Method != MethodQuery && crossOrigin.Check(r) != nil {
 		return fmt.Errorf("%w: a request without a body is not accepted from another origin", ErrForbidden)
 	}
 
